@@ -42,24 +42,32 @@ jobs:
       - name: Extract MobileYar source
         run: |
           unzip MobileYar_v0.4.1_CloudBuild_Source.zip -d source
-      - name: Fix Java JVM target
+
+      - name: Fix Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("source/mobileyar_cloudbuild/app/build.gradle.kts")
           s = p.read_text()
+
           s = s.replace(
               'android {',
               '''android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-          ''',
+                  compileOptions {
+                      sourceCompatibility = JavaVersion.VERSION_17
+                      targetCompatibility = JavaVersion.VERSION_17
+                  }
+                  kotlinOptions {
+                      jvmTarget = "17"
+                  }
+              ''',
               1
           )
+
           p.write_text(s)
           PY
+
       - name: Show Gradle settings
         run: |
           echo "APP GRADLE FILE:"
