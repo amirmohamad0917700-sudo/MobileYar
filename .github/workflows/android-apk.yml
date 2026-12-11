@@ -42,7 +42,12 @@ jobs:
       - name: Extract MobileYar source
         run: |
           unzip MobileYar_v0.4.1_CloudBuild_Source.zip -d source
-
+          
+      - name: Fix Java and Kotlin JVM targets
+        run: |
+          find source/mobileyar_cloudbuild -type f \( -name "*.gradle" -o -name "*.gradle.kts" \) -print
+          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' source/mobileyar_cloudbuild/app/build.gradle
+          sed -i 's/jvmTarget = "17"/jvmTarget = "17"/g' source/mobileyar_cloudbuild/app/build.gradle
       - name: Build APK
         run: |
           gradle --no-daemon -p source/mobileyar_cloudbuild :app:assembleDebug
