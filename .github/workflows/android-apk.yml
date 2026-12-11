@@ -43,9 +43,12 @@ jobs:
         run: |
           unzip MobileYar_v0.4.1_CloudBuild_Source.zip -d source
 
-      - name: Fix Java and Kotlin JVM targets
+            - name: Show Gradle settings
         run: |
-          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' source/mobileyar_cloudbuild/app/build.gradle.kts
+          echo "APP GRADLE FILE:"
+          cat source/mobileyar_cloudbuild/app/build.gradle.kts
+          echo "ROOT GRADLE FILE:"
+          cat source/mobileyar_cloudbuild/build.gradle.kts
 
       - name: Build APK
         run: |
