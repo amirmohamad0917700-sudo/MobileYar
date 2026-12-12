@@ -41,7 +41,7 @@ jobs:
 
       - name: Extract MobileYar source
         run: |
-          unzip unzip 'MobileYar_v0.4.1_GitHub_Ready.zip' -d source
+          unzip 'MobileYar_v0.4.1_GitHub_Ready.zip' -d source
 
       - name: Fix Java and Kotlin JVM targets
         run: |
