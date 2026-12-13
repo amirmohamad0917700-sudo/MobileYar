@@ -39,55 +39,73 @@ jobs:
 
       - name: Extract MobileYar source
         run: |
-          unzip 'MobileYar_v0.4.1_GitHub_Ready.zip' -d source
+          if [ ! -f "MobileYar_v0.4.1_GitHub_Ready.zip" ]; then
+            echo "Source ZIP file not found!"
+            exit 1
+          fi
+
+          mkdir -p source
+          unzip -o "MobileYar_v0.4.1_GitHub_Ready.zip" -d source
 
       - name: Locate Android project
         run: |
           echo "Finding Gradle project..."
-          find source -name settings.gradle.kts -o -name build.gradle.kts
 
-      - name: Fix Java and Kotlin JVM targets
+          find source -type f \( \
+            -name "settings.gradle.kts" -o \
+            -name "settings.gradle" \
+          \)
+
+      - name: Check Android project
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
+          PROJECT_DIR=$(find source -type f \( \
+            -name "settings.gradle.kts" -o \
+            -name "settings.gradle" \
+          \) -print -quit | xargs -r dirname)
 
-          candidates = list(Path("source").rglob("app/build.gradle.kts"))
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle project not found!"
+            exit 1
+          fi
 
-          if not candidates:
-              raise SystemExit("App build.gradle.kts not found")
+          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] && \
+             [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
+            echo "App Gradle file not found!"
+            exit 1
+          fi
 
-          p = candidates[0]
-          s = p.read_text()
-
-          if 'jvmTarget = "17"' not in s:
-              s = s.replace(
-                  'android {',
-                  '''android {
-                      compileOptions {
-                          sourceCompatibility = JavaVersion.VERSION_17
-                          targetCompatibility = JavaVersion.VERSION_17
-                      }
-                      kotlinOptions {
-                          jvmTarget = "17"
-                      }
-                  ''',
-                  1
-              )
-
-          p.write_text(s)
-          print("Updated:", p)
-          PY
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Show Gradle settings
         run: |
+          echo "ROOT GRADLE FILE:"
+          ls -la "$PROJECT_DIR"
+
           echo "APP GRADLE FILE:"
-          find source -path "*/app/build.gradle.kts" -exec cat {} \;
+          if [ -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            cat "$PROJECT_DIR/app/build.gradle.kts"
+          else
+            cat "$PROJECT_DIR/app/build.gradle"
+          fi
 
       - name: Build APK
         run: |
-          PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -print -quit)")
-          echo "Project directory: $PROJECT_DIR"
-          gradle --no-daemon -p "$PROJECT_DIR" :app:assembleDebug
+          gradle --no-daemon \
+            -p "$PROJECT_DIR" \
+            :app:assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "APK file was not generated!"
+            exit 1
+          fi
+
+          echo "APK successfully generated!"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
