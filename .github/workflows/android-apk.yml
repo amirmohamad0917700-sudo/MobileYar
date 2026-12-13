@@ -27,8 +27,6 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
 
       - name: Install Android SDK
         run: |
@@ -43,45 +41,58 @@ jobs:
         run: |
           unzip 'MobileYar_v0.4.1_GitHub_Ready.zip' -d source
 
+      - name: Locate Android project
+        run: |
+          echo "Finding Gradle project..."
+          find source -name settings.gradle.kts -o -name build.gradle.kts
+
       - name: Fix Java and Kotlin JVM targets
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          p = Path("source/app/build.gradle.kts")
+          candidates = list(Path("source").rglob("app/build.gradle.kts"))
+
+          if not candidates:
+              raise SystemExit("App build.gradle.kts not found")
+
+          p = candidates[0]
           s = p.read_text()
 
-          s = s.replace(
-              'android {',
-              '''android {
-                  compileOptions {
-                      sourceCompatibility = JavaVersion.VERSION_17
-                      targetCompatibility = JavaVersion.VERSION_17
-                  }
-                  kotlinOptions {
-                      jvmTarget = "17"
-                  }
-              ''',
-              1
-          )
+          if 'jvmTarget = "17"' not in s:
+              s = s.replace(
+                  'android {',
+                  '''android {
+                      compileOptions {
+                          sourceCompatibility = JavaVersion.VERSION_17
+                          targetCompatibility = JavaVersion.VERSION_17
+                      }
+                      kotlinOptions {
+                          jvmTarget = "17"
+                      }
+                  ''',
+                  1
+              )
 
           p.write_text(s)
+          print("Updated:", p)
           PY
 
       - name: Show Gradle settings
         run: |
           echo "APP GRADLE FILE:"
-          cat source/app/build.gradle.kts
-          echo "ROOT GRADLE FILE:"
-          cat source/build.gradle.kts
+          find source -path "*/app/build.gradle.kts" -exec cat {} \;
 
       - name: Build APK
         run: |
-          gradle --no-daemon -p source :app:assembleDebug
+          PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -print -quit)")
+          echo "Project directory: $PROJECT_DIR"
+          gradle --no-daemon -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: mobileyar-debug-apk
-          path: source/app/build/outputs/apk/debug/app-debug.apk
+          path: source/**/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           retention-days: 14
