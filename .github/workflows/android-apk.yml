@@ -48,7 +48,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          p = Path("source/mobileyar_cloudbuild/app/build.gradle.kts")
+          p = Path("source/app/build.gradle.kts")
           s = p.read_text()
 
           s = s.replace(
@@ -71,17 +71,17 @@ jobs:
       - name: Show Gradle settings
         run: |
           echo "APP GRADLE FILE:"
-          cat source/mobileyar_cloudbuild/app/build.gradle.kts
+          cat source/app/build.gradle.kts
           echo "ROOT GRADLE FILE:"
-          cat source/mobileyar_cloudbuild/build.gradle.kts
+          cat source/build.gradle.kts
 
       - name: Build APK
         run: |
-          gradle --no-daemon -p source/mobileyar_cloudbuild :app:assembleDebug
+          gradle --no-daemon -p source :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: mobileyar-debug-apk
-          path: source/mobileyar_cloudbuild/app/build/outputs/apk/debug/app-debug.apk
+          path: source/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
