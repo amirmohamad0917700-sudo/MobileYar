@@ -39,24 +39,10 @@ jobs:
 
       - name: Extract MobileYar source
         run: |
-          if [ ! -f "MobileYar_v0.4.1_GitHub_Ready.zip" ]; then
-            echo "Source ZIP file not found!"
-            exit 1
-          fi
-
           mkdir -p source
           unzip -o "MobileYar_v0.4.1_GitHub_Ready.zip" -d source
 
       - name: Locate Android project
-        run: |
-          echo "Finding Gradle project..."
-
-          find source -type f \( \
-            -name "settings.gradle.kts" -o \
-            -name "settings.gradle" \
-          \)
-
-      - name: Check Android project
         run: |
           PROJECT_DIR=$(find source -type f \( \
             -name "settings.gradle.kts" -o \
@@ -64,30 +50,51 @@ jobs:
           \) -print -quit | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Gradle project not found!"
-            exit 1
-          fi
-
-          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] && \
-             [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
-            echo "App Gradle file not found!"
+            echo "Gradle project not found"
             exit 1
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project directory: $PROJECT_DIR"
+          echo "Project: $PROJECT_DIR"
+
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          project = Path(os.environ["PROJECT_DIR"])
+          p = project / "app/build.gradle.kts"
+
+          if not p.exists():
+              raise SystemExit("App Gradle file not found")
+
+          s = p.read_text()
+
+          if "compileOptions" not in s:
+              s = s.replace(
+                  "android {",
+                  """android {
+                      compileOptions {
+                          sourceCompatibility = JavaVersion.VERSION_17
+                          targetCompatibility = JavaVersion.VERSION_17
+                      }
+                      kotlinOptions {
+                          jvmTarget = "17"
+                      }
+                  """,
+                  1
+              )
+          else:
+              print("compileOptions already exists; checking manually is required")
+
+          p.write_text(s)
+          print("Gradle JVM configuration updated")
+          PY
 
       - name: Show Gradle settings
         run: |
-          echo "ROOT GRADLE FILE:"
-          ls -la "$PROJECT_DIR"
-
-          echo "APP GRADLE FILE:"
-          if [ -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            cat "$PROJECT_DIR/app/build.gradle.kts"
-          else
-            cat "$PROJECT_DIR/app/build.gradle"
-          fi
+          cat "$PROJECT_DIR/app/build.gradle.kts"
 
       - name: Build APK
         run: |
@@ -99,18 +106,13 @@ jobs:
         run: |
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
-          if [ ! -f "$APK" ]; then
-            echo "APK file was not generated!"
-            exit 1
-          fi
-
-          echo "APK successfully generated!"
+          test -f "$APK"
           ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: mobileyar-debug-apk
-          path: source/**/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
