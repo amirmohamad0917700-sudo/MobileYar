@@ -32,23 +32,32 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Extract MobileYar source
         run: |
           mkdir -p source
           unzip -o 'MobileYar_v0.4.1_CloudBuild_Source_fixed.zip' -d source
 
       - name: Locate Android project
+        id: project
         run: |
-          echo "Finding Gradle project..."
-          find source -name settings.gradle -o -name settings.gradle.kts
-          find source -name gradlew
+          PROJECT_DIR=$(dirname "$(find source \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)")
+
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle.kts" -a ! -f "$PROJECT_DIR/settings.gradle" ]; then
+            echo "Android Gradle project not found"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project directory: $PROJECT_DIR"
 
       - name: Build APK
         run: |
-          PROJECT_DIR=$(dirname "$(find source -name settings.gradle.kts -o -name settings.gradle | head -n 1)")
-          echo "Project directory: $PROJECT_DIR"
-          chmod +x "$PROJECT_DIR/gradlew"
-          "$PROJECT_DIR/gradlew" --no-daemon -p "$PROJECT_DIR" :app:assembleDebug
+          gradle --no-daemon -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
